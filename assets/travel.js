@@ -1,210 +1,225 @@
 "use strict";
 
+const mapCard = document.querySelector("#map");
 const stage = document.querySelector("#map-stage");
 const canvas = document.querySelector("#atlas");
-const context = canvas.getContext("2d");
-const markerLayer = document.querySelector("#map-markers");
-const placeList = document.querySelector("#place-list");
-const recordsStatus = document.querySelector("#records-status");
-const search = document.querySelector("#search");
-const detail = document.querySelector("#map-detail");
+const viewButtons = [...mapCard.querySelectorAll("[data-view]")];
+const rotation = document.querySelector("#map-rotation");
+const spinButton = document.querySelector("#map-spin");
 const zoomIn = document.querySelector("#zoom-in");
 const zoomOut = document.querySelector("#zoom-out");
 const reset = document.querySelector("#reset");
+const centerLabel = document.querySelector("#map-center");
+const instructions = document.querySelector("#map-instructions");
+const picker = document.querySelector("#map-places");
+const detail = document.querySelector("#map-detail");
+const detailContext = document.querySelector("#detail-context");
+const detailName = document.querySelector("#detail-name");
+const detailCountry = document.querySelector("#detail-country");
+const detailDistance = document.querySelector("#detail-distance");
+const detailDate = document.querySelector("#detail-date");
+const detailNote = document.querySelector("#detail-note");
+const announcement = document.querySelector("#map-announcement");
+const placeList = document.querySelector("#place-list");
+const search = document.querySelector("#search");
+const recordsStatus = document.querySelector("#records-status");
+const pages = document.querySelector("#records-pages");
+const pageRange = document.querySelector("#records-range");
+const previousPage = document.querySelector("#previous-page");
+const nextPage = document.querySelector("#next-page");
 
-const maxZoom = 7;
-const radians = Math.PI / 180;
-const rootThreeOverTwo = Math.sqrt(3) / 2;
-const continents = [
-  ["北美洲", -105, 49], ["南美洲", -59, -15], ["欧洲", 16, 52],
-  ["非洲", 19, 10], ["亚洲", 91, 49], ["大洋洲", 137, -26], ["南极洲", 0, -79],
-];
-const oceans = [["太平洋", -143, 6], ["大西洋", -38, 21], ["印度洋", 76, -26]];
-const view = { zoom: 1, x: 0, y: 0 };
-const entries = [];
-let selected = null;
-let drag = null;
-let land;
-let geography;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const initialCenter = [63, 24];
+const earthRadiusKm = 6371.0088;
+const spinDegreesPerSecond = 2;
+const pageSize = 6;
+const kilometers = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 });
+const globeView = { center: [...initialCenter], zoom: 1 };
+const flatView = { zoom: 1, offset: [0, 0] };
+
+let map;
+let mode = "globe";
+let running = !reducedMotion.matches;
+let pinned = false;
+let drag;
+let flight;
+let frame = 0;
+let dirty = true;
+let lastTime = null;
+let lastPaint = -Infinity;
+let lastReadout = -Infinity;
+let entries = [];
+let matches = [];
+let active = null;
 let invalidRecords = 0;
+let page = 0;
+let followActive = true;
 
-// Equal Earth projection, centered on the prime meridian.
-function project(longitude, latitude) {
-  const theta = Math.asin(rootThreeOverTwo * Math.sin(latitude * radians));
-  const squared = theta ** 2;
-  const sixth = theta ** 6;
-  const a = 1.340264;
-  const b = -0.081106;
-  const c = 0.000893;
-  const d = 0.003796;
-  const derivative = a + 3 * b * squared + sixth * (7 * c + 9 * d * squared);
-  return [
-    longitude * radians * Math.cos(theta) / (rootThreeOverTwo * derivative),
-    -theta * (a + b * squared + sixth * (c + d * squared)),
-  ];
+function setText(element, value) {
+  if (element.textContent !== value) element.textContent = value;
 }
 
-const halfWidth = project(180, 0)[0];
-const halfHeight = Math.abs(project(0, 90)[1]);
-
-function trace(path, coordinates, close = false) {
-  const [[firstX, firstY], ...remaining] = coordinates.map(([lng, lat]) => project(lng, lat));
-  path.moveTo(firstX, firstY);
-  for (const [x, y] of remaining) path.lineTo(x, y);
-  if (close) path.closePath();
+function orient(lon, lat) {
+  globeView.center = [((lon + 180) % 360 + 360) % 360 - 180, clamp(lat, -90, 90)];
 }
 
-function range(start, end, step) {
-  return Array.from({ length: (end - start) / step + 1 }, (_, index) => start + index * step);
-}
-
-function makeGeography() {
-  const longitude = range(-180, 180, 3);
-  const latitude = range(-90, 90, 3);
-  const outline = new Path2D();
-  trace(outline, [
-    ...longitude.map((lng) => [lng, 90]),
-    ...latitude.slice().reverse().map((lat) => [180, lat]),
-    ...longitude.slice().reverse().map((lng) => [lng, -90]),
-    ...latitude.map((lat) => [-180, lat]),
-  ], true);
-  const grid = new Path2D();
-  for (const lng of range(-150, 150, 30)) trace(grid, latitude.map((lat) => [lng, lat]));
-  for (const lat of range(-60, 60, 30)) trace(grid, longitude.map((lng) => [lng, lat]));
-  return { outline, grid };
-}
-
-function measure() {
-  const width = stage.clientWidth;
-  const height = stage.clientHeight;
-  const padding = Math.min(32, width * 0.046);
-  const fit = Math.min((width / 2 - padding) / halfWidth, (height / 2 - padding) / halfHeight);
-  return { width, height, scale: fit * view.zoom };
-}
-
-function clamp(value, minimum, maximum) {
-  return Math.min(maximum, Math.max(minimum, value));
-}
-
-function constrainPan({ width, height, scale }) {
-  const inset = view.zoom === 1 ? 0 : 24;
-  const horizontal = Math.max(0, halfWidth * scale - width / 2 + inset);
-  const vertical = Math.max(0, halfHeight * scale - height / 2 + inset);
-  view.x = clamp(view.x, -horizontal, horizontal);
-  view.y = clamp(view.y, -vertical, vertical);
-}
-
-function viewportPoint([x, y], { width, height, scale }) {
-  return [width / 2 + view.x + x * scale, height / 2 + view.y + y * scale];
-}
-
-function labelMap(frame) {
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  const fontSize = frame.width < 530 ? 10 : 13;
-  context.fillStyle = "#2c594b";
-  context.font = `600 ${fontSize}px system-ui, sans-serif`;
-  for (const [label, lng, lat] of continents) context.fillText(label, ...viewportPoint(project(lng, lat), frame));
-  if (frame.width < 530) return;
-  context.fillStyle = "#51756c";
-  context.font = "12px system-ui, sans-serif";
-  for (const [label, lng, lat] of oceans) context.fillText(label, ...viewportPoint(project(lng, lat), frame));
-}
-
-function drawMap() {
-  if (!geography) return;
-  const frame = measure();
-  if (frame.scale <= 0) return;
-  constrainPan(frame);
-  const { width, height, scale } = frame;
-  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-  const pixelWidth = Math.round(width * pixelRatio);
-  const pixelHeight = Math.round(height * pixelRatio);
-  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-    canvas.width = pixelWidth;
-    canvas.height = pixelHeight;
+function toggleControls() {
+  const round = mode === "globe";
+  const zoom = round ? globeView.zoom : flatView.zoom;
+  mapCard.dataset.mode = mode;
+  for (const button of viewButtons) {
+    button.disabled = !map;
+    button.setAttribute("aria-pressed", String(button.dataset.view === mode));
   }
-  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-  context.clearRect(0, 0, width, height);
-  context.save();
-  context.translate(width / 2 + view.x, height / 2 + view.y);
-  context.scale(scale, scale);
-  context.fillStyle = "#cfe4df";
-  context.fill(geography.outline);
-  context.lineWidth = 0.8 / scale;
-  context.strokeStyle = "#9ab9af";
-  context.stroke(geography.grid);
-  if (land) {
-    context.fillStyle = "#f9f8e9";
-    context.fill(land, "evenodd");
-    context.strokeStyle = "#8bab9a";
-    context.stroke(land);
+  rotation.hidden = !round || !map;
+  centerLabel.hidden = !round || !map;
+  detailDistance.hidden = !round || !map;
+  zoomIn.disabled = !map || zoom >= (round ? 2 : 7);
+  zoomOut.disabled = !map || zoom <= 1;
+  reset.disabled = !map || (!round && zoom === 1);
+  stage.classList.toggle("is-zoomed", zoom > 1);
+  stage.setAttribute("aria-label", round ? "可拖动旋转的旅行地球" : "可缩放的平面世界地图");
+  setText(instructions, round
+    ? "用方向键旋转，按加号或减号缩放，按 0 恢复全景。也可从到访地点菜单中选择位置。"
+    : "按加号或减号缩放，放大后可拖动地图或用方向键移动。按 0 恢复全景。");
+  setText(spinButton, running ? "暂停自转" : "继续自转");
+  const context = !round || !map ? "当前旅行记录"
+    : flight ? "正在定位的旅行记录"
+    : pinned ? "已定位的旅行记录"
+    : "距视野中心最近的到访地点";
+  setText(detailContext, context);
+}
+
+function showPage() {
+  const total = matches.length;
+  page = clamp(page, 0, Math.max(0, Math.ceil(total / pageSize) - 1));
+  const start = page * pageSize;
+  const end = Math.min(start + pageSize, total);
+  const visible = new Set(matches.slice(start, end));
+  for (const entry of entries) entry.row.hidden = !visible.has(entry);
+  pages.hidden = total <= pageSize;
+  pageRange.textContent = (start + 1) + "–" + end + " / " + total;
+  previousPage.disabled = start === 0;
+  nextPage.disabled = end >= total;
+}
+
+function filterPlaces() {
+  const query = search.value.trim().toLocaleLowerCase();
+  matches = entries.filter(({ place }) => (place.name + " " + place.country).toLocaleLowerCase().includes(query));
+  page = 0;
+  showPage();
+  const messages = [];
+  if (invalidRecords) messages.push("有 " + invalidRecords + " 条记录的格式需要更正。");
+  if (!entries.length && !invalidRecords) messages.push("还没有旅行记录。");
+  if (entries.length && !matches.length) messages.push("没有找到符合条件的地点。");
+  recordsStatus.textContent = messages.join(" ");
+  recordsStatus.hidden = !messages.length;
+  redraw();
+}
+
+function revealRecord(entry) {
+  const position = matches.indexOf(entry);
+  if (position < 0 || page === Math.floor(position / pageSize)) return;
+  page = Math.floor(position / pageSize);
+  showPage();
+}
+
+function showPlace(entry, reveal = false) {
+  if (entry !== active) {
+    active?.card.setAttribute("aria-pressed", "false");
+    active = entry;
+    const { place, card, key } = entry;
+    picker.value = key;
+    card.setAttribute("aria-pressed", "true");
+    detail.hidden = false;
+    detailCountry.textContent = place.country;
+    detailCountry.hidden = place.country === place.name;
+    const qualifier = place.name.match(/（[^（）]+）$/u);
+    if (qualifier) {
+      const suffix = document.createElement("span");
+      suffix.className = "detail-qualifier";
+      suffix.textContent = qualifier[0];
+      detailName.replaceChildren(place.name.slice(0, qualifier.index), document.createElement("wbr"), suffix);
+    } else detailName.textContent = place.name;
+    detailDate.hidden = !place.visited;
+    detailDate.textContent = place.visited ? "到访时间 " + place.visited : "";
+    detailNote.textContent = place.note || "暂无旅行笔记。";
+    detail.querySelector(".photo-gallery")?.remove();
+    appendGallery(detail, place.images, place.name);
+    lastReadout = -Infinity;
   }
-  context.strokeStyle = "#8bab9f";
-  context.stroke(geography.outline);
-  context.restore();
-  if (land) labelMap(frame);
+  if (reveal) revealRecord(entry);
+}
+
+function showNearest() {
+  if (!entries.length) return;
+  let closest = active ?? entries[0];
+  let nearestDistance = d3.geoDistance(globeView.center, closest.place.location);
   for (const entry of entries) {
-    const [x, y] = viewportPoint(entry.point, frame);
-    entry.marker.hidden = !entry.matches || x < 16 || y < 16 || x > width - 16 || y > height - 16;
-    entry.marker.style.left = `${x}px`;
-    entry.marker.style.top = `${y}px`;
+    const distance = d3.geoDistance(globeView.center, entry.place.location);
+    if (distance < nearestDistance - 1e-10) {
+      closest = entry;
+      nearestDistance = distance;
+    }
   }
+  showPlace(closest, followActive && !search.value && !placeList.contains(document.activeElement));
 }
 
-function updateView() {
-  zoomOut.disabled = view.zoom === 1;
-  reset.disabled = view.zoom === 1;
-  zoomIn.disabled = view.zoom === maxZoom;
-  stage.classList.toggle("is-zoomed", view.zoom > 1);
-  drawMap();
+function coordinateText(value, positive, negative) {
+  return Math.abs(value).toFixed(1) + "°" + (value < 0 ? negative : positive);
 }
 
-function setZoom(zoom) {
-  const next = clamp(zoom, 1, maxZoom);
-  const change = next / view.zoom;
-  view.x *= change;
-  view.y *= change;
-  view.zoom = next;
-  updateView();
+function updateReadout(now, force) {
+  if (mode !== "globe" || (!force && now - lastReadout < 125)) return;
+  lastReadout = now;
+  const [lon, lat] = globeView.center;
+  setText(centerLabel, "视野中心 " + coordinateText(lat, "N", "S") + " · " + coordinateText(lon, "E", "W"));
+  if (!active) return;
+  const distance = d3.geoDistance(globeView.center, active.place.location) * earthRadiusKm;
+  const value = distance < 1 ? Math.round(distance * 1000) + " 米" : kilometers.format(distance) + " 公里";
+  setText(detailDistance, distance < 0.001 ? "位于视野中心" : "距中心约 " + value);
 }
 
-function showPlace(entry, center = false) {
-  if (selected) {
-    selected.marker.setAttribute("aria-pressed", "false");
-    selected.card.setAttribute("aria-pressed", "false");
+function spinning() {
+  const focus = document.activeElement;
+  return mode === "globe" && running && !drag && !flight && focus !== picker && !detail.contains(focus);
+}
+
+function schedule() {
+  if (map && !frame && !document.hidden) frame = requestAnimationFrame(animate);
+}
+
+function redraw() {
+  dirty = true;
+  schedule();
+}
+
+function animate(now) {
+  frame = 0;
+  const elapsed = lastTime === null ? 0 : Math.max(0, now - lastTime);
+  lastTime = now;
+  if (flight) {
+    const progress = clamp((now - flight.start) / flight.duration, 0, 1);
+    const eased = progress < 0.5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2;
+    globeView.center = progress === 1 ? [...flight.destination] : flight.route(eased);
+    if (progress === 1) {
+      flight = null;
+      dirty = true;
+      toggleControls();
+    }
+  } else if (spinning()) {
+    orient(globeView.center[0] + elapsed * spinDegreesPerSecond / 1000, globeView.center[1]);
   }
-  selected = entry;
-  detail.hidden = !entry;
-  detail.querySelector('.photo-gallery')?.remove();
-  if (!entry) return;
-  const { place, marker, card } = entry;
-  marker.setAttribute("aria-pressed", "true");
-  card.setAttribute("aria-pressed", "true");
-  document.querySelector("#detail-country").textContent = place.country;
-  document.querySelector("#detail-name").textContent = place.name;
-  for (const [id, text] of [["#detail-date", place.visited], ["#detail-note", place.note]]) {
-    const element = document.querySelector(id);
-    element.textContent = text;
-    element.hidden = !text;
+  if (dirty || now - lastPaint >= 32) {
+    const forced = dirty;
+    dirty = false;
+    lastPaint = now;
+    if (mode === "globe" && !pinned && !flight) showNearest();
+    map.draw(mode, globeView, flatView, matches, active);
+    updateReadout(now, forced);
   }
-  const gallery = photoGallery(place.images, place.name);
-  if (gallery) detail.append(gallery);
-  detail.scrollTop = 0;
-  if (!center) return;
-  view.zoom = Math.max(view.zoom, 2);
-  const { scale } = measure();
-  view.x = -entry.point[0] * scale;
-  view.y = -entry.point[1] * scale;
-  updateView();
-  stage.focus({ preventScroll: true });
-  stage.scrollIntoView({ block: "center" });
-}
-
-function closePlace() {
-  const marker = selected?.marker;
-  showPlace(null);
-  (marker && !marker.hidden ? marker : stage).focus({ preventScroll: true });
+  if (flight || spinning()) schedule();
+  else lastTime = null;
 }
 
 function normalizePlace(record) {
@@ -216,21 +231,19 @@ function normalizePlace(record) {
   const date = visited.trim();
   if (date && !/^\d{4}-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/.test(date)) return null;
   if (date.length === 10) {
-    const parsed = new Date(`${date}T00:00:00Z`);
+    const parsed = new Date(date + "T00:00:00Z");
     if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return null;
   }
-  return { name: name.trim(), country: country.trim(), lat, lng, visited: date, note: note.trim(), images: record.images };
+  return {
+    name: name.trim(), country: country.trim(), location: [lng, lat],
+    visited: date, note: note.trim(), images: record.images,
+  };
 }
 
-function createEntry(place) {
-  const marker = document.createElement("button");
-  marker.type = "button";
-  marker.className = "marker";
-  marker.title = `${place.name} · ${place.country}`;
-  marker.setAttribute("aria-label", marker.title);
-  marker.setAttribute("aria-pressed", "false");
-  marker.hidden = true;
-
+function makeEntry(place, index) {
+  const key = String(index);
+  const label = place.name === place.country ? place.name : place.name + " · " + place.country;
+  picker.add(new Option(label, key));
   const row = document.createElement("li");
   const card = document.createElement("button");
   card.className = "record";
@@ -244,37 +257,15 @@ function createEntry(place) {
   meta.textContent = [place.country, place.visited].filter(Boolean).join(" · ");
   card.append(name, meta);
   row.append(card);
-
-  const entry = { place, point: project(place.lng, place.lat), marker, row, card, matches: true };
-  marker.addEventListener("click", () => showPlace(entry));
-  card.addEventListener("click", () => showPlace(entry, true));
-  markerLayer.append(marker);
   placeList.append(row);
+  const entry = { place, key, label, row, card };
+  card.addEventListener("click", () => locate(entry, true));
   return entry;
-}
-
-function filterPlaces() {
-  const query = search.value.trim().toLocaleLowerCase();
-  let count = 0;
-  for (const entry of entries) {
-    const { name, country } = entry.place;
-    entry.matches = `${name} ${country}`.toLocaleLowerCase().includes(query);
-    entry.row.hidden = !entry.matches;
-    if (entry.matches) count += 1;
-  }
-  if (selected && !selected.matches) showPlace(null);
-  const messages = [];
-  if (invalidRecords) messages.push(`有 ${invalidRecords} 条记录的格式需要更正。`);
-  if (!entries.length && !invalidRecords) messages.push("还没有旅行记录。");
-  if (entries.length && !count) messages.push("没有找到符合条件的地点。");
-  recordsStatus.textContent = messages.join(" ");
-  recordsStatus.hidden = messages.length === 0;
-  drawMap();
 }
 
 async function readJson(path) {
   const response = await fetch(path, { cache: "no-cache" });
-  if (!response.ok) throw new Error(`Could not load ${path} (${response.status})`);
+  if (!response.ok) throw new Error("Could not load " + path + " (" + response.status + ")");
   return response.json();
 }
 
@@ -282,15 +273,20 @@ async function loadPlaces() {
   try {
     const data = await readJson("./data/places.json");
     if (!Array.isArray(data)) throw new Error("Travel records must be an array");
-    const valid = data.map(normalizePlace).filter(Boolean);
-    invalidRecords = data.length - valid.length;
-    valid.sort((first, second) => second.visited.localeCompare(first.visited) || first.name.localeCompare(second.name, "zh-CN"));
-    const uniquePlaces = new Set(valid.map(({ name, country }) => JSON.stringify([name, country])));
+    const places = data.map(normalizePlace).filter(Boolean);
+    invalidRecords = data.length - places.length;
+    places.sort((a, b) => b.visited.localeCompare(a.visited) || a.name.localeCompare(b.name, "zh-CN"));
+    const uniquePlaces = new Set(places.map(({ name, country }) => JSON.stringify([name, country])));
     document.querySelector("#place-count").textContent = uniquePlaces.size;
-    document.querySelector("#country-count").textContent = new Set(valid.map(({ country }) => country)).size;
-    document.querySelector("#search-wrap").hidden = valid.length === 0;
-    for (const place of valid) entries.push(createEntry(place));
+    document.querySelector("#country-count").textContent = new Set(places.map(({ country }) => country)).size;
+    document.querySelector("#search-wrap").hidden = !places.length;
+    document.querySelector("#map-picker").hidden = !places.length;
+    entries = places.map(makeEntry);
     filterPlaces();
+    if (map) {
+      map.setPlaces(places);
+      showNearest();
+    } else if (entries.length) showPlace(entries[0], true);
   } catch (error) {
     recordsStatus.textContent = "暂时无法读取旅行记录。";
     console.error(error);
@@ -299,65 +295,247 @@ async function loadPlaces() {
 
 async function loadMap() {
   try {
-    if (!context || typeof Path2D === "undefined") throw new Error("Map drawing is unavailable");
-    geography = makeGeography();
-    new ResizeObserver(drawMap).observe(stage);
-    const polygons = await readJson("./assets/land.json");
-    const coastlines = new Path2D();
-    for (const polygon of polygons) {
-      for (const ring of polygon) trace(coastlines, ring, true);
-    }
-    land = coastlines;
-    drawMap();
+    const [land, geography] = await Promise.all([
+      readJson("./assets/land.json"),
+      readJson("./assets/travel-boundaries.json"),
+    ]);
+    map = createTravelMap(stage, canvas, land, geography);
+    map.setPlaces(entries.map(({ place }) => place));
+    new ResizeObserver(redraw).observe(stage);
+    toggleControls();
+    redraw();
   } catch (error) {
     document.querySelector("#map-error").hidden = false;
     console.error(error);
   }
 }
 
-zoomIn.addEventListener("click", () => setZoom(view.zoom * 1.4));
-zoomOut.addEventListener("click", () => setZoom(view.zoom / 1.4));
-reset.addEventListener("click", () => setZoom(1));
-search.addEventListener("input", filterPlaces);
-document.querySelector("#detail-close").addEventListener("click", closePlace);
+function focusFlat(location) {
+  flatView.zoom = Math.max(flatView.zoom, 2);
+  flatView.offset = map.flatOffsetFor(location);
+}
+
+function locate(entry, fromRecords = false) {
+  if (!entry) return;
+  const { place } = entry;
+  if (!matches.includes(entry)) {
+    search.value = "";
+    filterPlaces();
+  }
+  pinned = true;
+  running = false;
+  flight = null;
+  lastTime = null;
+  followActive = true;
+  showPlace(entry, true);
+  if (map && mode === "globe") {
+    const distance = d3.geoDistance(globeView.center, place.location);
+    if (reducedMotion.matches || distance < 0.004) globeView.center = [...place.location];
+    else {
+      flight = {
+        start: performance.now(),
+        duration: 420 + Math.min(1, distance / Math.PI) * 600,
+        route: d3.geoInterpolate(globeView.center, place.location),
+        destination: place.location,
+      };
+    }
+  } else {
+    globeView.center = [...place.location];
+    if (map) focusFlat(place.location);
+  }
+  announcement.textContent = "已选择 " + entry.label;
+  toggleControls();
+  redraw();
+  if (map && fromRecords) {
+    stage.focus({ preventScroll: true });
+    stage.scrollIntoView({ block: "nearest", behavior: reducedMotion.matches ? "instant" : "smooth" });
+  }
+}
+
+function switchView(next) {
+  if (!map || next === mode) return;
+  if (flight) globeView.center = [...flight.destination];
+  flight = null;
+  drag = null;
+  lastTime = null;
+  mode = next;
+  stage.classList.remove("is-dragging");
+  setHover(null);
+  if (mode === "flat" && pinned && flatView.zoom > 1 && active) focusFlat(active.place.location);
+  toggleControls();
+  redraw();
+}
+
+function zoomBy(factor) {
+  const round = mode === "globe";
+  const view = round ? globeView : flatView;
+  view.zoom = clamp(view.zoom * factor, 1, round ? 2 : 7);
+  toggleControls();
+  redraw();
+}
+
+function resetMap() {
+  flight = null;
+  lastTime = null;
+  if (mode === "globe") {
+    globeView.center = [...initialCenter];
+    globeView.zoom = 1;
+    pinned = false;
+  } else {
+    flatView.zoom = 1;
+    flatView.offset = [0, 0];
+  }
+  toggleControls();
+  redraw();
+}
+
+function turnGlobe(lon, lat) {
+  flight = null;
+  pinned = false;
+  lastTime = null;
+  orient(globeView.center[0] + lon, globeView.center[1] + lat);
+  toggleControls();
+  redraw();
+}
+
+function browsePage(direction) {
+  followActive = false;
+  page += direction;
+  showPage();
+}
+
+for (const button of viewButtons) button.addEventListener("click", () => switchView(button.dataset.view));
+for (const button of rotation.querySelectorAll("[data-turn]")) {
+  button.addEventListener("click", () => turnGlobe(Number(button.dataset.turn), 0));
+}
+
+spinButton.addEventListener("click", () => {
+  running = !running;
+  pinned = false;
+  flight = null;
+  lastTime = null;
+  toggleControls();
+  redraw();
+});
+zoomIn.addEventListener("click", () => zoomBy(1.4));
+zoomOut.addEventListener("click", () => zoomBy(1 / 1.4));
+reset.addEventListener("click", resetMap);
+picker.addEventListener("change", () => locate(entries[Number(picker.value)]));
+picker.addEventListener("focus", () => { lastTime = null; });
+picker.addEventListener("blur", redraw);
+detail.addEventListener("focusout", redraw);
+search.addEventListener("input", () => {
+  followActive = !search.value.trim();
+  filterPlaces();
+  if (followActive && active) revealRecord(active);
+});
+previousPage.addEventListener("click", () => browsePage(-1));
+nextPage.addEventListener("click", () => browsePage(1));
 
 stage.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && selected) {
-    closePlace();
-    return;
-  }
-  if (event.target !== stage || event.ctrlKey || event.metaKey || event.altKey) return;
-  const shifts = { ArrowLeft: [45, 0], ArrowRight: [-45, 0], ArrowUp: [0, 45], ArrowDown: [0, -45] };
-  if (event.key === "+" || event.key === "=") setZoom(view.zoom * 1.4);
-  else if (event.key === "-") setZoom(view.zoom / 1.4);
-  else if (event.key === "0") setZoom(1);
-  else if (view.zoom > 1 && Object.hasOwn(shifts, event.key)) {
+  if (!map || event.target !== stage || event.ctrlKey || event.metaKey || event.altKey) return;
+  const shifts = {
+    ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, 12], ArrowDown: [0, -12],
+  };
+  if (event.key === "+" || event.key === "=") zoomBy(1.4);
+  else if (event.key === "-") zoomBy(1 / 1.4);
+  else if (event.key === "0") resetMap();
+  else if (Object.hasOwn(shifts, event.key)) {
     const [x, y] = shifts[event.key];
-    view.x += x;
-    view.y += y;
-    drawMap();
+    if (mode === "globe") turnGlobe(x, y);
+    else if (flatView.zoom > 1) {
+      flatView.offset[0] -= x * 3 / map.flatScale;
+      flatView.offset[1] += y * 3 / map.flatScale;
+      redraw();
+    } else return;
   } else return;
   event.preventDefault();
 });
 
-stage.addEventListener("pointerdown", (event) => {
-  if (view.zoom === 1 || event.button !== 0 || event.target.closest("button, .map-detail")) return;
-  drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
-  stage.setPointerCapture(event.pointerId);
-  stage.classList.add("is-dragging");
+function setHover(entry) {
+  const label = entry?.label ?? "";
+  if (canvas.title !== label) canvas.title = label;
+  canvas.classList.toggle("is-point", Boolean(entry));
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (!map || drag || event.button !== 0) return;
+  if (flight) {
+    flight = null;
+    pinned = false;
+    toggleControls();
+    redraw();
+  }
+  lastTime = null;
+  drag = {
+    id: event.pointerId, x: event.clientX, y: event.clientY, moved: false,
+    center: [...globeView.center], offset: [...flatView.offset],
+  };
+  canvas.setPointerCapture(event.pointerId);
 });
-stage.addEventListener("pointermove", (event) => {
-  if (drag?.id !== event.pointerId) return;
-  view.x += event.clientX - drag.x;
-  view.y += event.clientY - drag.y;
-  drag.x = event.clientX;
-  drag.y = event.clientY;
-  drawMap();
+
+canvas.addEventListener("pointermove", (event) => {
+  if (!map) return;
+  if (!drag) {
+    if (event.pointerType === "mouse") setHover(map.hitTest(event.clientX, event.clientY, 11));
+    return;
+  }
+  if (drag.id !== event.pointerId || (mode === "flat" && flatView.zoom === 1)) return;
+  const dx = event.clientX - drag.x;
+  const dy = event.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+  if (!drag.moved) {
+    drag.moved = true;
+    if (mode === "globe") pinned = false;
+    stage.classList.add("is-dragging");
+    setHover(null);
+    toggleControls();
+  }
+  if (mode === "globe") {
+    orient(drag.center[0] - dx * 65 / map.globeRadius, drag.center[1] + dy * 65 / map.globeRadius);
+  } else {
+    flatView.offset = [drag.offset[0] + dx / map.flatScale, drag.offset[1] + dy / map.flatScale];
+  }
+  redraw();
 });
-stage.addEventListener("lostpointercapture", (event) => {
+canvas.addEventListener("pointerleave", () => setHover(null));
+
+function endDrag(event, pick) {
   if (drag?.id !== event.pointerId) return;
+  const moved = drag.moved;
   drag = null;
+  lastTime = null;
   stage.classList.remove("is-dragging");
+  if (!moved && pick) {
+    const entry = map.hitTest(event.clientX, event.clientY, event.pointerType === "touch" ? 22 : 11);
+    if (entry) {
+      locate(entry);
+      return;
+    }
+  }
+  redraw();
+}
+
+canvas.addEventListener("pointerup", (event) => endDrag(event, true));
+canvas.addEventListener("pointercancel", (event) => endDrag(event, false));
+canvas.addEventListener("lostpointercapture", (event) => endDrag(event, false));
+
+reducedMotion.addEventListener("change", () => {
+  if (reducedMotion.matches) {
+    running = false;
+    if (flight) globeView.center = [...flight.destination];
+    flight = null;
+    lastTime = null;
+    toggleControls();
+    redraw();
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  lastTime = null;
+  if (document.hidden) {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  } else redraw();
 });
 
 loadMap();

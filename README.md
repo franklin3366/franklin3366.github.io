@@ -1,6 +1,6 @@
-# Franklin 的个人主页
+# Frank 的个人主页
 
-这是 Franklin 的个人主页。网站由 GitHub Pages 从 `main` 分支发布。
+这是 Frank 的个人主页。网站由 GitHub Pages 从 `main` 分支发布。
 
 [打开个人主页](https://franklin3366.github.io/)
 

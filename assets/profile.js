@@ -100,7 +100,7 @@ function selectJournalCategory() {
     if (link.dataset.category === category) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  document.title = `${journalCategories[category].label} · 生活记录 · Franklin`;
+  document.title = `${journalCategories[category].label} · 生活记录 · Frank`;
   return category;
 }
 

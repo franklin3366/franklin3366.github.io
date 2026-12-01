@@ -41,3 +41,7 @@
 在项目目录运行 `python3 -m http.server 8000`，再用浏览器打开 `http://localhost:8000/`。
 
 球体和平面地图读取同一份 `data/places.json`。陆地、国界、争议或未定界线和国家及地区轮廓使用 [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) 的公有领域数据。轮廓主要来自 [@d3-maps/atlas 1.0.0](https://cdn.jsdelivr.net/npm/@d3-maps/atlas@1.0.0/) 的 1:110m 数据，较小的国家及地区使用 Natural Earth 的 1:50m 数据补充。地图投影使用随站点发布的 [d3-geo 3.1.1](https://github.com/d3/d3-geo/tree/v3.1.1) 和 [d3-array 3.2.4](https://github.com/d3/d3-array/tree/v3.2.4)，许可证与组件一起保存在 `assets/vendor/d3-geo.min.js`。
+
+中国省级和地级界线与行政区代表点使用 Cheng, R., Xiao, C., Wang, Y. & Hu, Y. 的 [CTAmap v2.0（2026 年图层）](https://www.shengshixian.com/pages/d35ae5/)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。美国州界和县级界线来自[美国人口普查局 2025 年制图界线](https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.2025.html)。两套界线均提取了相邻行政区的分界并做过简化。部分海外代表点来自 [GeoNames](https://www.geonames.org/export/) 和[美国人口普查局地名录](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html)。
+
+公开旅行记录的填写格式仍用上方示例。`assets/travel-administration.json` 存放界线和历史地点的辅助地名。新添加的中国地点按经纬度匹配所在省级行政区。

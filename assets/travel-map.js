@@ -11,7 +11,7 @@ function clamp(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, value));
 }
 
-function createTravelMap(stage, canvas, landPolygons, geography) {
+function createTravelMap(stage, canvas, landPolygons, geography, administration) {
   const geo = globalThis.d3;
   const ctx = canvas.getContext("2d");
   if (!ctx || !geo?.geoOrthographic || !geo.geoEqualEarth) throw new Error("Map rendering is unavailable");
@@ -38,13 +38,16 @@ function createTravelMap(stage, canvas, landPolygons, geography) {
   const grid = geo.geoGraticule().step([30, 30])();
   const globe = geo.geoOrthographic().clipAngle(90).precision(0.48);
   const flat = geo.geoEqualEarth().precision(0.35);
-  const flatUnit = geo.geoEqualEarth().scale(1).translate([0, 0]);
+  const flatUnit = geo.geoEqualEarth().scale(1).translate([0, 0]).precision(0.0005);
+  const unitPath = geo.geoPath(flatUnit);
   const styles = getComputedStyle(stage);
   const mapColor = (name) => styles.getPropertyValue("--map-" + name).trim();
   const colors = {
     land: mapColor("land"), visited: mapColor("visited"), coast: mapColor("coast"),
     border: mapColor("border"), disputed: mapColor("disputed"), pin: mapColor("pin"),
+    province: mapColor("province"), prefecture: mapColor("prefecture"),
   };
+  const widths = Object.fromEntries(["country", "province", "prefecture"].map((layer) => [layer, parseFloat(mapColor("width-" + layer))]));
   const normalized = (name) => name.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
   const byName = new Map();
   for (const region of regions) {
@@ -54,14 +57,87 @@ function createTravelMap(stage, canvas, landPolygons, geography) {
     }
   }
 
+  const provinceAreas = (administration?.china.areas ?? []).map(({ name, code, center, bounds, polygons }) => ({
+    name, code, center, bounds, shape: polygonShape(polygons),
+  }));
+  const provinceByName = new Map(provinceAreas.map((area) => [area.name, area]));
+  const chinaMask = {
+    type: "MultiPolygon",
+    coordinates: [
+      ...(byName.get("chn")?.[0]?.shape.coordinates ?? []),
+      ...provinceAreas.filter(({ code }) => ["710000", "810000", "820000"].includes(code)).flatMap(({ shape }) => shape.coordinates),
+    ],
+  };
+
+  function boundaryMesh(coordinates) {
+    const geometry = { type: "MultiLineString", coordinates };
+    const center = geo.geoCentroid(geometry);
+    let angle = 0;
+    for (const line of coordinates) {
+      for (const position of line) angle = Math.max(angle, geo.geoDistance(center, position));
+    }
+    return { geometry, center, angle, bounds: unitPath.bounds(geometry) };
+  }
+
+  function unpackLines(lines, scale) {
+    return lines.map((deltas) => {
+      const line = [];
+      let longitude = 0;
+      let latitude = 0;
+      for (let index = 0; index < deltas.length; index += 2) {
+        longitude += deltas[index];
+        latitude += deltas[index + 1];
+        line.push([longitude / scale, latitude / scale]);
+      }
+      return line;
+    });
+  }
+
+  const provinceLayers = [];
+  const prefectureLayers = [];
+  let chinaProvinces;
+  if (administration) {
+    const { china, usa } = administration;
+    chinaProvinces = boundaryMesh(china.province);
+    provinceLayers.push(chinaProvinces, boundaryMesh(unpackLines(usa.states, usa.scale)));
+    prefectureLayers.push(boundaryMesh(china.city));
+    for (const lines of Object.values(usa.counties)) prefectureLayers.push(boundaryMesh(unpackLines(lines, usa.scale)));
+  }
+
+  function meshInView(mesh, projection, center, width, height) {
+    const scale = projection.scale();
+    if (center) {
+      if (geo.geoDistance(center, mesh.center) > Math.PI / 2 + mesh.angle) return false;
+      const [x, y] = projection(mesh.center);
+      const margin = scale * mesh.angle + 6;
+      return x >= -margin && x <= width + margin && y >= -margin && y <= height + margin;
+    }
+    const [[left, top], [right, bottom]] = mesh.bounds;
+    const [x, y] = projection.translate();
+    return x + right * scale >= -6 && x + left * scale <= width + 6
+      && y + bottom * scale >= -6 && y + top * scale <= height + 6;
+  }
+
+  function provinceFor(place) {
+    if (place.filterCountry !== "中国") return "";
+    if (provinceByName.has(place.region)) return place.region;
+    return provinceAreas.find(({ shape }) => geo.geoContains(shape, place.location))?.name ?? "";
+  }
+
   let visited = polygonShape([]);
+  let visitedProvinces = polygonShape([]);
   let pins = [];
   let radius = 1;
   let flatBase;
 
   function setPlaces(places) {
     const matched = new Set();
-    for (const { country, location } of places) {
+    const provinceMatches = new Set();
+    for (const { country, filterCountry, location, province } of places) {
+      if (filterCountry === "中国" && provinceAreas.length) {
+        if (provinceByName.has(province)) provinceMatches.add(provinceByName.get(province));
+        continue;
+      }
       const named = byName.get(normalized(country));
       const candidates = named?.length === 1
         ? named
@@ -71,6 +147,10 @@ function createTravelMap(stage, canvas, landPolygons, geography) {
     visited = {
       type: "MultiPolygon",
       coordinates: [...matched].flatMap(({ shape }) => shape.coordinates),
+    };
+    visitedProvinces = {
+      type: "MultiPolygon",
+      coordinates: [...provinceMatches].flatMap(({ shape }) => shape.coordinates),
     };
   }
 
@@ -101,7 +181,7 @@ function createTravelMap(stage, canvas, landPolygons, geography) {
     ctx.fill();
   }
 
-  function draw(mode, globeView, flatView, entries, active) {
+  function draw(mode, globeView, flatView, entries, active, visibility) {
     const { clientWidth: width, clientHeight: height } = stage;
     if (!width || !height) return;
     const ratio = Math.min(devicePixelRatio || 1, 2);
@@ -122,6 +202,9 @@ function createTravelMap(stage, canvas, landPolygons, geography) {
       ? globe.scale(radius).translate([x, y]).rotate([-lon, -lat])
       : flatProjection(width, height, flatView);
     const path = geo.geoPath(projection, ctx);
+    const inView = (mesh) => meshInView(mesh, projection, round ? globeView.center : null, width, height);
+    const localDetail = round ? globeView.zoom >= 1.85 : flatView.zoom >= 2.65;
+    const localView = localDetail && provinceLayers.some(inView);
 
     function shape(geometry, { fill, stroke, width: lineWidth, dash = [] }) {
       ctx.beginPath();
@@ -159,13 +242,36 @@ function createTravelMap(stage, canvas, landPolygons, geography) {
     ctx.clip();
     shape(land, { fill: colors.land });
     shape(visited, { fill: colors.visited });
+    if (visitedProvinces.coordinates.length) {
+      ctx.save();
+      ctx.beginPath();
+      path(chinaMask);
+      ctx.clip();
+      shape(visitedProvinces, { fill: colors.visited });
+      ctx.restore();
+    }
     shape(land, { stroke: colors.coast, width: 0.62 });
     shape(grid, { stroke: "#91b2a6", width: 0.47 });
-    shape(borders, { stroke: colors.border, width: 0.8 });
-    shape(disputed, { stroke: colors.disputed, width: 1.12, dash: [3, 2.4] });
+    if (visibility.prefecture && localDetail) {
+      const layers = prefectureLayers.filter(inView);
+      if (layers.length) {
+        ctx.globalAlpha = 0.83;
+        shape({ type: "GeometryCollection", geometries: layers.map(({ geometry }) => geometry) }, {
+          stroke: colors.prefecture, width: widths.prefecture,
+        });
+        ctx.globalAlpha = 1;
+      }
+    }
+    if (visibility.province) {
+      for (const mesh of provinceLayers.filter(inView)) shape(mesh.geometry, { stroke: colors.province, width: widths.province });
+    }
+    if (visibility.country) {
+      shape(borders, { stroke: colors.border, width: widths.country });
+      shape(disputed, { stroke: colors.disputed, width: widths.country, dash: [3.5, 2.8] });
+    }
     ctx.restore();
 
-    if (!round) {
+    if (!round && !localView) {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.font = (width < 500 ? "600 11px" : "600 13px") + " system-ui, sans-serif";
@@ -190,6 +296,11 @@ function createTravelMap(stage, canvas, landPolygons, geography) {
       const [px, py] = projection(location);
       if (px < 0 || px > width || py < 0 || py > height) continue;
       pins.push({ entry, x: px, y: py });
+    }
+    if (chinaProvinces && localDetail && inView(chinaProvinces)) {
+      labelProvinces(projection, round ? globeView.center : null, width, height, halo);
+    }
+    for (const { entry, x: px, y: py } of pins) {
       if (entry !== active) {
         disk(px, py, 4, halo);
         disk(px, py, 2.65, colors.pin);
@@ -213,6 +324,34 @@ function createTravelMap(stage, canvas, landPolygons, geography) {
     }
   }
 
+  function labelProvinces(projection, center, width, height, halo) {
+    const occupied = [];
+    ctx.save();
+    ctx.font = "650 12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = halo;
+    ctx.fillStyle = "#16372e";
+    for (const [name, location] of administration.china.labels) {
+      if (center && geo.geoDistance(center, location) > Math.PI / 2) continue;
+      const [x, y] = projection(location);
+      const half = ctx.measureText(name).width / 2 + 2;
+      const position = [[x, y], [x, y - 13], [x, y + 13], [x - 12, y], [x + 12, y]].find(([left, top]) => {
+        if (left - half < 7 || left + half > width - 7 || top < 11 || top > height - 16) return false;
+        if (left + half > width - 62 && top < 152) return false;
+        if (pins.some(({ x: px, y: py }) => Math.abs(px - left) < half + 4 && Math.abs(py - top) < 9)) return false;
+        return !occupied.some(([px, py, pad]) => Math.abs(py - top) < 14 && Math.abs(px - left) < pad + half);
+      });
+      if (!position) continue;
+      ctx.strokeText(name, ...position);
+      ctx.fillText(name, ...position);
+      occupied.push([...position, half]);
+    }
+    ctx.restore();
+  }
+
   function hitTest(clientX, clientY, tolerance) {
     const { left, top } = canvas.getBoundingClientRect();
     let nearest = null;
@@ -228,7 +367,8 @@ function createTravelMap(stage, canvas, landPolygons, geography) {
   }
 
   return {
-    setPlaces, draw, hitTest,
+    setPlaces, draw, hitTest, provinceFor,
+    provinceAreas, provinceByName,
     flatOffsetFor: (location) => flatUnit(location).map((coordinate) => -coordinate),
     get globeRadius() { return radius; },
     get flatScale() { return flat.scale(); },

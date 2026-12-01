@@ -222,5 +222,853 @@
     "lng": 51.183884,
     "visited": "",
     "note": "按国家范围标记。"
+  },
+  {
+    "name": "广州",
+    "country": "中国",
+    "lat": 23.35307,
+    "lng": 113.53498,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "深圳",
+    "country": "中国",
+    "lat": 22.65456,
+    "lng": 114.12697,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "珠海",
+    "country": "中国",
+    "lat": 22.17803,
+    "lng": 113.32123,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "佛山",
+    "country": "中国",
+    "lat": 23.00641,
+    "lng": 112.94444,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "东莞",
+    "country": "中国",
+    "lat": 22.93531,
+    "lng": 113.87572,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "中山",
+    "country": "中国",
+    "lat": 22.52047,
+    "lng": 113.38437,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "惠州",
+    "country": "中国",
+    "lat": 23.24364,
+    "lng": 114.49826,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "江门",
+    "country": "中国",
+    "lat": 22.29752,
+    "lng": 112.66848,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "肇庆",
+    "country": "中国",
+    "lat": 23.53757,
+    "lng": 112.20534,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "清远",
+    "country": "中国",
+    "lat": 24.31439,
+    "lng": 112.87474,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "韶关",
+    "country": "中国",
+    "lat": 24.82041,
+    "lng": 113.77457,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "杭州",
+    "country": "中国",
+    "lat": 29.90028,
+    "lng": 119.47003,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "温州",
+    "country": "中国",
+    "lat": 27.90406,
+    "lng": 120.43542,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "湖州",
+    "country": "中国",
+    "lat": 30.74434,
+    "lng": 119.86868,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "嘉兴",
+    "country": "中国",
+    "lat": 30.61652,
+    "lng": 120.80344,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "金华",
+    "country": "中国",
+    "lat": 29.11826,
+    "lng": 119.95213,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "绍兴",
+    "country": "中国",
+    "lat": 29.73516,
+    "lng": 120.63648,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "石家庄",
+    "country": "中国",
+    "lat": 38.13127,
+    "lng": 114.43987,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "保定",
+    "country": "中国",
+    "lat": 39.02127,
+    "lng": 115.17056,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "邢台",
+    "country": "中国",
+    "lat": 37.21264,
+    "lng": 114.8159,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "廊坊",
+    "country": "中国",
+    "lat": 39.1085,
+    "lng": 116.53417,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "承德",
+    "country": "中国",
+    "lat": 41.34762,
+    "lng": 117.54859,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "张家口",
+    "country": "中国",
+    "lat": 40.86512,
+    "lng": 115.03245,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "长春",
+    "country": "中国",
+    "lat": 44.28337,
+    "lng": 125.58392,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "吉林",
+    "country": "中国",
+    "lat": 43.57978,
+    "lng": 126.84331,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "四平",
+    "country": "中国",
+    "lat": 43.4837,
+    "lng": 124.38389,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "白城",
+    "country": "中国",
+    "lat": 45.34547,
+    "lng": 123.01264,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "白山",
+    "country": "中国",
+    "lat": 42.0681,
+    "lng": 127.28369,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "延边朝鲜族自治州",
+    "country": "中国",
+    "lat": 43.14144,
+    "lng": 129.12494,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "南京",
+    "country": "中国",
+    "lat": 31.92757,
+    "lng": 118.84251,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "苏州",
+    "country": "中国",
+    "lat": 31.38128,
+    "lng": 120.65158,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "无锡",
+    "country": "中国",
+    "lat": 31.54977,
+    "lng": 120.34454,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "徐州",
+    "country": "中国",
+    "lat": 34.35748,
+    "lng": 117.51411,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "镇江",
+    "country": "中国",
+    "lat": 32.01665,
+    "lng": 119.45361,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "拉萨",
+    "country": "中国",
+    "lat": 30.03699,
+    "lng": 91.08978,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "日喀则",
+    "country": "中国",
+    "lat": 29.48878,
+    "lng": 86.48752,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "山南",
+    "country": "中国",
+    "lat": 28.29959,
+    "lng": 92.26901,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "那曲",
+    "country": "中国",
+    "lat": 32.73973,
+    "lng": 89.264,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "阿里地区",
+    "country": "中国",
+    "lat": 33.03027,
+    "lng": 82.55812,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "呼伦贝尔",
+    "country": "中国",
+    "lat": 49.6614,
+    "lng": 121.19659,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "赤峰",
+    "country": "中国",
+    "lat": 43.2215,
+    "lng": 118.87146,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "乌兰察布",
+    "country": "中国",
+    "lat": 41.68196,
+    "lng": 112.44364,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "兴安盟",
+    "country": "中国",
+    "lat": 46.22483,
+    "lng": 121.33769,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "成都",
+    "country": "中国",
+    "lat": 30.65343,
+    "lng": 103.92995,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "雅安",
+    "country": "中国",
+    "lat": 29.91218,
+    "lng": 102.66382,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "甘孜藏族自治州",
+    "country": "中国",
+    "lat": 30.94911,
+    "lng": 99.99721,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "景德镇",
+    "country": "中国",
+    "lat": 29.30727,
+    "lng": 117.26994,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "萍乡",
+    "country": "中国",
+    "lat": 27.51134,
+    "lng": 113.90256,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "吉安",
+    "country": "中国",
+    "lat": 26.97364,
+    "lng": 114.82471,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "厦门",
+    "country": "中国",
+    "lat": 24.69656,
+    "lng": 118.11172,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "宁德",
+    "country": "中国",
+    "lat": 26.9774,
+    "lng": 119.46831,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "莆田",
+    "country": "中国",
+    "lat": 25.45551,
+    "lng": 118.88139,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "太原",
+    "country": "中国",
+    "lat": 37.95921,
+    "lng": 112.31608,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "大同",
+    "country": "中国",
+    "lat": 39.89946,
+    "lng": 113.72231,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "朔州",
+    "country": "中国",
+    "lat": 39.61728,
+    "lng": 112.64147,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "黄山",
+    "country": "中国",
+    "lat": 29.90663,
+    "lng": 118.07105,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "宣城",
+    "country": "中国",
+    "lat": 30.68622,
+    "lng": 118.85225,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "贵阳",
+    "country": "中国",
+    "lat": 26.84155,
+    "lng": 106.70647,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "遵义",
+    "country": "中国",
+    "lat": 28.16852,
+    "lng": 107.08491,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "长沙",
+    "country": "中国",
+    "lat": 28.22692,
+    "lng": 113.15305,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "衡阳",
+    "country": "中国",
+    "lat": 26.79436,
+    "lng": 112.57439,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "郑州",
+    "country": "中国",
+    "lat": 34.62186,
+    "lng": 113.48072,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "南阳",
+    "country": "中国",
+    "lat": 33.04284,
+    "lng": 112.28444,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "沈阳",
+    "country": "中国",
+    "lat": 42.09396,
+    "lng": 123.13763,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "陇南",
+    "country": "中国",
+    "lat": 33.59728,
+    "lng": 105.22037,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "北京",
+    "country": "中国",
+    "lat": 40.18554,
+    "lng": 116.41228,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "上海",
+    "country": "中国",
+    "lat": 31.24013,
+    "lng": 121.47321,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "天津",
+    "country": "中国",
+    "lat": 39.29474,
+    "lng": 117.33322,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "香港",
+    "country": "中国",
+    "lat": 22.42344,
+    "lng": 114.16188,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "澳门",
+    "country": "中国",
+    "lat": 22.14225,
+    "lng": 113.56779,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "坦格朗市",
+    "country": "印度尼西亚",
+    "lat": -6.17944,
+    "lng": 106.62991,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "茂物市",
+    "country": "印度尼西亚",
+    "lat": -6.59,
+    "lng": 106.80111,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "茂物县",
+    "country": "印度尼西亚",
+    "lat": -6.55,
+    "lng": 106.71667,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "万隆市",
+    "country": "印度尼西亚",
+    "lat": -6.91667,
+    "lng": 107.63333,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "勿加泗县",
+    "country": "印度尼西亚",
+    "lat": -6.21611,
+    "lng": 107.15,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "博约拉利县",
+    "country": "印度尼西亚",
+    "lat": -7.46667,
+    "lng": 110.71667,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "庞越县",
+    "country": "印度尼西亚",
+    "lat": -7.85,
+    "lng": 113.3,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "岩望县",
+    "country": "印度尼西亚",
+    "lat": -7.75,
+    "lng": 112.83333,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "阿鲁沙",
+    "country": "坦桑尼亚",
+    "lat": -3.36667,
+    "lng": 36.68333,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "塞伦盖蒂",
+    "country": "坦桑尼亚",
+    "lat": -1.98342,
+    "lng": 34.71762,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "巴里亚迪河",
+    "country": "坦桑尼亚",
+    "lat": -2.56667,
+    "lng": 33.8,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "恩戈罗恩戈罗",
+    "country": "坦桑尼亚",
+    "lat": -2.68832,
+    "lng": 35.53659,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "卡拉图县",
+    "country": "坦桑尼亚",
+    "lat": -3.33333,
+    "lng": 35.66667,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "蒙杜利县",
+    "country": "坦桑尼亚",
+    "lat": -3.27215,
+    "lng": 36.42517,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "阿鲁梅县",
+    "country": "坦桑尼亚",
+    "lat": -3.305,
+    "lng": 36.801,
+    "visited": "",
+    "note": "按 GeoNames 收录的 Arumeru 别名，标记在 Meru 一带。"
+  },
+  {
+    "name": "海区",
+    "country": "坦桑尼亚",
+    "lat": -3.2543,
+    "lng": 37.19123,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "隆吉多县",
+    "country": "坦桑尼亚",
+    "lat": -2.73173,
+    "lng": 36.69511,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "神奈川县",
+    "country": "日本",
+    "lat": 35.41667,
+    "lng": 139.33333,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "静冈县",
+    "country": "日本",
+    "lat": 35.01667,
+    "lng": 138.33333,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "滋贺县",
+    "country": "日本",
+    "lat": 35.21667,
+    "lng": 136.13333,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "卡贾多",
+    "country": "肯尼亚",
+    "lat": -2.131,
+    "lng": 36.878,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "马瓜尼",
+    "country": "肯尼亚",
+    "lat": -2.222,
+    "lng": 37.872,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "马查科斯",
+    "country": "肯尼亚",
+    "lat": -1.282,
+    "lng": 37.408,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "托斯年斯基地区",
+    "country": "俄罗斯",
+    "lat": 59.41667,
+    "lng": 31.0,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "仁川广域市",
+    "country": "韩国",
+    "lat": 37.46178,
+    "lng": 126.70017,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "雪邦县",
+    "country": "马来西亚",
+    "lat": 2.75,
+    "lng": 101.66667,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "多哈",
+    "country": "卡塔尔",
+    "lat": 25.28545,
+    "lng": 51.53096,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "旧金山县",
+    "country": "美国",
+    "lat": 37.77493,
+    "lng": -122.41942,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "圣马特奥县",
+    "country": "美国",
+    "lat": 37.414685,
+    "lng": -122.371495,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "斯坦尼斯劳斯县",
+    "country": "美国",
+    "lat": 37.562252,
+    "lng": -121.002796,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "图奥勒米县",
+    "country": "美国",
+    "lat": 38.021405,
+    "lng": -119.964805,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "马里波萨县",
+    "country": "美国",
+    "lat": 37.574343,
+    "lng": -119.911721,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "弗雷斯诺县",
+    "country": "美国",
+    "lat": 36.761153,
+    "lng": -119.655013,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "圣贝纳迪诺县",
+    "country": "美国",
+    "lat": 34.856661,
+    "lng": -116.181571,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "里弗赛德县",
+    "country": "美国",
+    "lat": 33.800586,
+    "lng": -115.948412,
+    "visited": "",
+    "note": ""
+  },
+  {
+    "name": "洛杉矶县",
+    "country": "美国",
+    "lat": 34.196398,
+    "lng": -118.261862,
+    "visited": "",
+    "note": ""
   }
 ]

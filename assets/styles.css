@@ -134,7 +134,12 @@ h1 {
   --map-coast: #88a398;
   --map-border: #496e61;
   --map-disputed: #795842;
+  --map-province: #295f55;
+  --map-prefecture: #5f8879;
   --map-pin: #b24d2f;
+  --map-width-country: 1.65px;
+  --map-width-province: 1px;
+  --map-width-prefecture: 0.58px;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 1.15rem;
@@ -143,7 +148,10 @@ h1 {
 }
 .map-toolbar {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   padding: 0.55rem 0.75rem;
   border-bottom: 1px solid var(--line);
 }
@@ -155,7 +163,7 @@ h1 {
   border: 1px solid var(--line);
   border-radius: 0.65rem;
 }
-.map-switch button, .map-rotation button, .records-pages button {
+.map-switch button, .map-shortcut, .map-rotation button, .records-pages button {
   min-height: 2.1rem;
   padding: 0.25rem 0.65rem;
   background: var(--card);
@@ -166,8 +174,9 @@ h1 {
 .map-switch button { border: 0; padding-inline: 0.9rem; }
 .map-switch button[aria-pressed="true"] { background: var(--ink); color: var(--card); font-weight: 650; }
 .map-switch button[aria-pressed="false"]:enabled:hover,
+.map-shortcut:enabled:hover, .map-shortcut[aria-pressed="true"],
 .map-rotation button:hover, .records-pages button:enabled:hover { background: #e7eee6; }
-.map-switch button:disabled, .records-pages button:disabled { cursor: default; opacity: 0.55; }
+.map-switch button:disabled, .map-shortcut:disabled, .records-pages button:disabled { cursor: default; opacity: 0.55; }
 .map-layout {
   display: grid;
   grid-template-columns: minmax(12rem, 0.82fr) minmax(0, 1.85fr);
@@ -304,7 +313,7 @@ h1 {
   border-radius: 50%;
   background: var(--muted);
 }
-.detail-distance, .detail-date {
+.detail-region, .detail-distance, .detail-date {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
@@ -324,6 +333,7 @@ h1 {
 .map-footer a { text-decoration: underline; text-underline-offset: 0.18em; }
 .map-legend {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.25rem 0.8rem;
   color: var(--ink);
@@ -338,12 +348,59 @@ h1 {
   background: var(--map-land);
 }
 .legend-land.is-visited { background: var(--map-visited); }
-.legend-border { width: 1.05rem; border-top: 1.5px solid var(--map-border); }
-.legend-border.is-disputed { border-top: 1.5px dashed var(--map-disputed); }
+.legend-border { width: 1.05rem; height: var(--map-width-country); flex: none; background: var(--map-border); }
+.legend-border.is-province { height: var(--map-width-province); background: var(--map-province); }
+.legend-border.is-prefecture { height: var(--map-width-prefecture); background: var(--map-prefecture); }
+.legend-border.is-disputed { background: repeating-linear-gradient(90deg, var(--map-disputed) 0 4px, transparent 4px 7px); }
+.map-border-layers { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.map-border-switch {
+  min-height: 1.7rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--card);
+  cursor: pointer;
+}
+.map-border-switch:enabled:hover { background: #e7eee6; }
+.map-border-switch:disabled { opacity: 0.55; cursor: default; }
+.border-switch-track {
+  position: relative;
+  flex: none;
+  inline-size: 22px;
+  block-size: 13px;
+  margin-inline-start: 2px;
+  border: 1px solid var(--map-border);
+  border-radius: 999px;
+  background: var(--line);
+}
+.border-switch-track::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 2px;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  transform: translateY(-50%);
+}
+.map-border-switch[aria-checked="true"] .border-switch-track { background: var(--map-province); border-color: var(--map-province); }
+.map-border-switch[aria-checked="true"] .border-switch-track::before { background: var(--card); transform: translate(8px, -50%); }
+.map-border-switch[aria-checked="false"] .legend-border,
+.map-border-switch[data-border-layer="country"][aria-checked="false"] ~ .legend-disputed { opacity: 0.45; }
+.legend-disputed { margin-inline: 0.3rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .border-switch-track::before { transition: transform 140ms ease-out; }
+}
 
 .records { margin-block: clamp(2.2rem, 6vw, 4rem); scroll-margin: 1rem; }
 .records-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.85rem; }
 .records h2 { font-size: clamp(1.45rem, 3.4vw, 2.25rem); letter-spacing: -0.025em; }
+.record-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 0.55rem; max-width: 100%; }
+.record-filters .map-picker { width: min(10.5rem, 100%); }
+.record-filters select { min-height: 2.75rem; border-radius: 0.55rem; }
+.record-filters .search { min-width: 0; width: min(13rem, 100%); }
+.record-filters .search input { width: 100%; }
 .search input {
   width: min(16rem, 100%);
   min-height: 2.75rem;
@@ -363,6 +420,7 @@ h1 {
   color: var(--muted);
   line-height: 1.55;
 }
+.travel-records-status.has-matches { margin-top: 0.65rem; padding: 0; background: transparent; border: 0; font-size: 0.875rem; }
 .record-grid {
   list-style: none;
   display: grid;
@@ -372,6 +430,9 @@ h1 {
   padding: 0;
 }
 .record-grid:empty { display: none; }
+.record-province { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0.5rem; }
+.record-province h3 { margin: 0; font-size: 1.1rem; }
+.record-province small { color: var(--muted); }
 .record {
   display: grid;
   width: 100%;
@@ -512,6 +573,9 @@ h1 {
   .map-controls { top: 0.55rem; right: 0.55rem; }
   .map-controls button { width: 2.5rem; height: 2.5rem; }
   .map-footer { padding-inline: 0.8rem; }
+  .record-filters { width: 100%; }
+  .record-filters .map-picker { flex: 1 1 7.4rem; }
+  .record-filters .search { flex: 1 0 100%; }
   .record-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .experience-item { grid-template-columns: 1fr; gap: 0.55rem; }
   .experience-period { padding-top: 0; }
@@ -520,7 +584,7 @@ h1 {
   .map-side, [data-mode="flat"] .map-side { grid-template-columns: minmax(0, 1fr); }
 }
 @media (pointer: coarse) {
-  .map-controls button, .map-switch button, .map-rotation button, .records-pages button {
+  .map-controls button, .map-switch button, .map-shortcut, .map-border-switch, .map-rotation button, .records-pages button {
     min-width: 44px;
     min-height: 44px;
   }

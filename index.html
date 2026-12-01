@@ -7,11 +7,11 @@
     <meta name="description" content="Frank 的个人主页，记录旅途中到访过的城市和地方。">
     <title>我的旅行地图 · Frank</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="./assets/styles.css?v=globe">
+    <link rel="stylesheet" href="./assets/styles.css?v=travel-regions">
     <script src="./assets/photo-gallery.js" defer></script>
     <script src="./assets/vendor/d3-geo.min.js" defer></script>
-    <script src="./assets/travel-map.js" defer></script>
-    <script src="./assets/travel.js?v=globe" defer></script>
+    <script src="./assets/travel-map.js?v=travel-regions" defer></script>
+    <script src="./assets/travel.js?v=travel-regions" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#content">跳到主要内容</a>
@@ -44,6 +44,7 @@
 
       <section class="map-card" id="map" data-mode="globe" aria-label="世界地图">
         <div class="map-toolbar">
+          <button class="map-shortcut" id="focus-china" type="button" aria-pressed="false" disabled>中国省市</button>
           <div class="map-switch" role="group" aria-label="地图视图">
             <button type="button" data-view="globe" aria-pressed="true" disabled>球体</button>
             <button type="button" data-view="flat" aria-pressed="false" disabled>平面</button>
@@ -54,6 +55,7 @@
             <article class="map-detail" id="map-detail" aria-label="当前旅行记录" hidden>
               <p class="detail-context"><span class="legend-dot" aria-hidden="true"></span><span id="detail-context">距视野中心最近的到访地点</span></p>
               <h2 class="detail-title"><span id="detail-name"></span> <span id="detail-country"></span></h2>
+              <p class="detail-region" id="detail-region" hidden></p>
               <p class="detail-distance" id="detail-distance" hidden></p>
               <p class="detail-date" id="detail-date" hidden></p>
               <p class="detail-note" id="detail-note"></p>
@@ -81,13 +83,30 @@
         </div>
         <div class="map-footer">
           <div class="map-legend" aria-label="地图图例">
-            <span class="legend"><span class="legend-land is-visited" aria-hidden="true"></span>已到访国家及地区</span>
-            <span class="legend"><span class="legend-land" aria-hidden="true"></span>未到访国家及地区</span>
+            <span class="legend"><span class="legend-land is-visited" aria-hidden="true"></span>已到访国家或省级地区</span>
+            <span class="legend"><span class="legend-land" aria-hidden="true"></span>未到访国家或省级地区</span>
             <span class="legend"><span class="legend-dot" aria-hidden="true"></span>到访地点</span>
-            <span class="legend"><span class="legend-border" aria-hidden="true"></span>国界</span>
-            <span class="legend"><span class="legend-border is-disputed" aria-hidden="true"></span>争议或未定界线</span>
+            <div class="map-border-layers" role="group" aria-label="显示或隐藏地图界线">
+              <button class="map-border-switch legend" type="button" role="switch" data-border-layer="country" aria-checked="true" aria-label="国界（含争议或未定界线）" disabled>
+                <span class="legend-border" aria-hidden="true"></span>国界<span class="border-switch-track" aria-hidden="true"></span>
+              </button>
+              <button class="map-border-switch legend" type="button" role="switch" data-border-layer="province" aria-checked="true" disabled>
+                <span class="legend-border is-province" aria-hidden="true"></span>省／州界<span class="border-switch-track" aria-hidden="true"></span>
+              </button>
+              <button class="map-border-switch legend" type="button" role="switch" data-border-layer="prefecture" aria-checked="true" disabled>
+                <span class="legend-border is-prefecture" aria-hidden="true"></span>地级／县级界线<span class="border-switch-track" aria-hidden="true"></span>
+              </button>
+              <span class="legend legend-disputed"><span class="legend-border is-disputed" aria-hidden="true"></span>争议或未定界线</span>
+            </div>
           </div>
-          <p>地图及国界线仅供旅行记录参考。本站不对地图信息的准确性、完整性、时效性和使用后果承担责任。 <a href="https://www.naturalearthdata.com/about/">底图数据 · Natural Earth</a></p>
+          <p>地图及国界线仅供旅行记录参考。本站不对地图信息的准确性、完整性、时效性和使用后果承担责任。</p>
+          <p>数据来源
+            <a href="https://www.naturalearthdata.com/about/">Natural Earth</a> ·
+            <a href="https://www.shengshixian.com/pages/d35ae5/">CTAmap 2026</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>，界线已简化） ·
+            <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.2025.html">美国人口普查局 2025 界线（已简化）</a> ·
+            <a href="https://www.geonames.org/export/">GeoNames</a> ·
+            <a href="https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html">美国人口普查局地名录</a>
+          </p>
         </div>
         <p class="sr-only" id="map-announcement" aria-live="polite"></p>
       </section>
@@ -95,12 +114,16 @@
       <section class="records" id="records" aria-labelledby="records-title">
         <div class="records-head">
           <h2 id="records-title">旅行记录</h2>
-          <label class="search" id="search-wrap" hidden>
-            <span class="sr-only">搜索地点或国家及地区</span>
-            <input id="search" type="search" placeholder="搜索地点或国家及地区" autocomplete="off">
-          </label>
+          <div class="record-filters" id="record-filters" hidden>
+            <label class="map-picker">国家及地区<select id="country-filter"></select></label>
+            <label class="map-picker" id="province-filter-wrap" hidden>省级行政区<select id="province-filter"></select></label>
+            <label class="search">
+              <span class="sr-only">搜索地点、行政区或国家及地区</span>
+              <input id="search" type="search" placeholder="搜索地点或行政区" autocomplete="off">
+            </label>
+          </div>
         </div>
-        <p class="records-status" id="records-status" role="status">正在读取旅行记录…</p>
+        <p class="records-status travel-records-status" id="records-status" role="status">正在读取旅行记录…</p>
         <ul class="record-grid" id="place-list"></ul>
         <nav class="records-pages" id="records-pages" aria-label="旅行记录分页" hidden>
           <span id="records-range"></span>

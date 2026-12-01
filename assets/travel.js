@@ -4,6 +4,8 @@ const mapCard = document.querySelector("#map");
 const stage = document.querySelector("#map-stage");
 const canvas = document.querySelector("#atlas");
 const viewButtons = [...mapCard.querySelectorAll("[data-view]")];
+const borderButtons = [...mapCard.querySelectorAll("[data-border-layer]")];
+const chinaShortcut = document.querySelector("#focus-china");
 const rotation = document.querySelector("#map-rotation");
 const spinButton = document.querySelector("#map-spin");
 const zoomIn = document.querySelector("#zoom-in");
@@ -16,11 +18,16 @@ const detail = document.querySelector("#map-detail");
 const detailContext = document.querySelector("#detail-context");
 const detailName = document.querySelector("#detail-name");
 const detailCountry = document.querySelector("#detail-country");
+const detailRegion = document.querySelector("#detail-region");
 const detailDistance = document.querySelector("#detail-distance");
 const detailDate = document.querySelector("#detail-date");
 const detailNote = document.querySelector("#detail-note");
 const announcement = document.querySelector("#map-announcement");
 const placeList = document.querySelector("#place-list");
+const recordFilters = document.querySelector("#record-filters");
+const countryFilter = document.querySelector("#country-filter");
+const provinceFilter = document.querySelector("#province-filter");
+const provinceFilterWrap = document.querySelector("#province-filter-wrap");
 const search = document.querySelector("#search");
 const recordsStatus = document.querySelector("#records-status");
 const pages = document.querySelector("#records-pages");
@@ -30,12 +37,18 @@ const nextPage = document.querySelector("#next-page");
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const initialCenter = [63, 24];
+const chinaCenter = [105, 35.5];
+const usCenter = [-97, 39];
+const globeMaxZoom = 5;
+const flatMaxZoom = 12;
+const chinaNames = new Set(["中国", "中國", "中华人民共和国", "中華人民共和國", "中国大陆", "中國大陸", "china", "chn", "cn"]);
 const earthRadiusKm = 6371.0088;
 const spinDegreesPerSecond = 2;
 const pageSize = 6;
 const kilometers = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 });
 const globeView = { center: [...initialCenter], zoom: 1 };
 const flatView = { zoom: 1, offset: [0, 0] };
+const borderVisibility = { country: true, province: true, prefecture: true };
 
 let map;
 let mode = "globe";
@@ -50,6 +63,12 @@ let lastPaint = -Infinity;
 let lastReadout = -Infinity;
 let entries = [];
 let matches = [];
+let recordPages = [];
+let matchingProvinceCounts = new Map();
+let countryCounts = new Map();
+let provinceCounts = new Map();
+let annotations = new Map();
+let recordsLoaded = false;
 let active = null;
 let invalidRecords = 0;
 let page = 0;
@@ -57,6 +76,18 @@ let followActive = true;
 
 function setText(element, value) {
   if (element.textContent !== value) element.textContent = value;
+}
+
+function normalizeText(value) {
+  return value.normalize("NFKC").trim().toLocaleLowerCase();
+}
+
+function annotationKey({ name, country, location }) {
+  return JSON.stringify([country, name, ...location]);
+}
+
+function recordProvince({ place }) {
+  return place.province || place.region || "其他地点";
 }
 
 function orient(lon, lat) {
@@ -71,10 +102,17 @@ function toggleControls() {
     button.disabled = !map;
     button.setAttribute("aria-pressed", String(button.dataset.view === mode));
   }
+  for (const button of borderButtons) {
+    const { borderLayer } = button.dataset;
+    button.disabled = !map || (borderLayer !== "country" && !map.provinceAreas.length);
+    button.setAttribute("aria-checked", String(borderVisibility[borderLayer]));
+  }
+  chinaShortcut.disabled = !countryCounts.has("中国");
+  chinaShortcut.setAttribute("aria-pressed", String(countryFilter.value === "中国"));
   rotation.hidden = !round || !map;
   centerLabel.hidden = !round || !map;
-  detailDistance.hidden = !round || !map;
-  zoomIn.disabled = !map || zoom >= (round ? 2 : 7);
+  detailDistance.hidden = !round || !map || !active;
+  zoomIn.disabled = !map || zoom >= (round ? globeMaxZoom : flatMaxZoom);
   zoomOut.disabled = !map || zoom <= 1;
   reset.disabled = !map || (!round && zoom === 1);
   stage.classList.toggle("is-zoomed", zoom > 1);
@@ -83,7 +121,8 @@ function toggleControls() {
     ? "用方向键旋转，按加号或减号缩放，按 0 恢复全景。也可从到访地点菜单中选择位置。"
     : "按加号或减号缩放，放大后可拖动地图或用方向键移动。按 0 恢复全景。");
   setText(spinButton, running ? "暂停自转" : "继续自转");
-  const context = !round || !map ? "当前旅行记录"
+  const unvisitedProvince = countryFilter.value === "中国" && provinceFilter.value && !provinceCounts.get(provinceFilter.value);
+  const context = unvisitedProvince ? "未到访省级行政区" : !round || !map ? "当前旅行记录"
     : flight ? "正在定位的旅行记录"
     : pinned ? "已定位的旅行记录"
     : "距视野中心最近的到访地点";
@@ -92,36 +131,130 @@ function toggleControls() {
 
 function showPage() {
   const total = matches.length;
-  page = clamp(page, 0, Math.max(0, Math.ceil(total / pageSize) - 1));
-  const start = page * pageSize;
-  const end = Math.min(start + pageSize, total);
-  const visible = new Set(matches.slice(start, end));
-  for (const entry of entries) entry.row.hidden = !visible.has(entry);
-  pages.hidden = total <= pageSize;
-  pageRange.textContent = (start + 1) + "–" + end + " / " + total;
+  page = clamp(page, 0, Math.max(0, recordPages.length - 1));
+  const visible = recordPages[page] ?? [];
+  const start = visible.length ? matches.indexOf(visible[0]) : 0;
+  const end = start + visible.length;
+  const rows = document.createDocumentFragment();
+  let region = "";
+  for (const entry of visible) {
+    const nextRegion = recordProvince(entry);
+    if (countryFilter.value === "中国" && region !== nextRegion) {
+      region = nextRegion;
+      const heading = document.createElement("li");
+      const title = document.createElement("h3");
+      const count = document.createElement("small");
+      heading.className = "record-province";
+      title.textContent = region;
+      count.textContent = matchingProvinceCounts.get(region) + " 条";
+      heading.append(title, count);
+      rows.append(heading);
+    }
+    rows.append(entry.row);
+  }
+  placeList.replaceChildren(rows);
+  pages.hidden = recordPages.length <= 1;
+  pageRange.textContent = total ? (start + 1) + "–" + end + " / " + total : "";
   previousPage.disabled = start === 0;
   nextPage.disabled = end >= total;
 }
 
+function groupRecordPages(byProvince) {
+  if (!byProvince) {
+    const result = [];
+    for (let start = 0; start < matches.length; start += pageSize) result.push(matches.slice(start, start + pageSize));
+    return result;
+  }
+  const groups = new Map();
+  for (const entry of matches) {
+    const province = recordProvince(entry);
+    if (!groups.has(province)) groups.set(province, []);
+    groups.get(province).push(entry);
+  }
+  const result = [];
+  let current = [];
+  for (const group of groups.values()) {
+    if (current.length && current.length + group.length > pageSize) {
+      result.push(current);
+      current = [];
+    }
+    current.push(...group);
+  }
+  if (current.length) result.push(current);
+  return result;
+}
+
 function filterPlaces() {
-  const query = search.value.trim().toLocaleLowerCase();
-  matches = entries.filter(({ place }) => (place.name + " " + place.country).toLocaleLowerCase().includes(query));
+  const country = countryFilter.value;
+  const province = country === "中国" ? provinceFilter.value : "";
+  const query = normalizeText(search.value);
+  provinceFilterWrap.hidden = country !== "中国" || !provinceCounts.size;
+  matches = entries.filter((entry) => {
+    const { place } = entry;
+    return (!country || place.filterCountry === country) && (!province || recordProvince(entry) === province)
+      && entry.searchable.includes(query);
+  });
+  matchingProvinceCounts = new Map();
+  if (country === "中国") {
+    matches.sort((a, b) => (provinceCounts.get(recordProvince(b)) ?? 0) - (provinceCounts.get(recordProvince(a)) ?? 0)
+      || recordProvince(a).localeCompare(recordProvince(b), "zh-CN"));
+    for (const entry of matches) {
+      const region = recordProvince(entry);
+      matchingProvinceCounts.set(region, (matchingProvinceCounts.get(region) ?? 0) + 1);
+    }
+  }
+  recordPages = groupRecordPages(country === "中国" && !province);
   page = 0;
   showPage();
+  picker.replaceChildren(...matches.map(({ label, key }) => new Option(label, key)));
+  picker.closest("label").hidden = !matches.length;
+  if (!matches.includes(active)) {
+    flight = null;
+    pinned = false;
+    if (matches.length) {
+      if (map) showNearest();
+      else showPlace(matches[0], followActive);
+    } else showEmptyDetail(province);
+  } else picker.value = active.key;
   const messages = [];
   if (invalidRecords) messages.push("有 " + invalidRecords + " 条记录的格式需要更正。");
   if (!entries.length && !invalidRecords) messages.push("还没有旅行记录。");
-  if (entries.length && !matches.length) messages.push("没有找到符合条件的地点。");
+  if (province && !provinceCounts.get(province)) messages.push(province + "暂无到访记录。");
+  else if (entries.length && !matches.length) messages.push("没有找到符合条件的地点。");
+  if (matches.length) {
+    const label = province || country;
+    let summary = (label ? label + " · " : "") + matches.length + " 条记录";
+    if (country === "中国" && !province && !query && provinceCounts.size) {
+      const visited = [...provinceCounts.values()].filter(Boolean).length;
+      summary += " · 已到访 " + visited + " 个省级行政区 · 未到访 " + (provinceCounts.size - visited) + " 个";
+    }
+    messages.push(summary);
+  }
   recordsStatus.textContent = messages.join(" ");
-  recordsStatus.hidden = !messages.length;
+  recordsStatus.classList.toggle("has-matches", Boolean(matches.length) && !invalidRecords);
+  toggleControls();
   redraw();
 }
 
 function revealRecord(entry) {
-  const position = matches.indexOf(entry);
-  if (position < 0 || page === Math.floor(position / pageSize)) return;
-  page = Math.floor(position / pageSize);
+  const position = recordPages.findIndex((items) => items.includes(entry));
+  if (position < 0 || page === position) return;
+  page = position;
   showPage();
+}
+
+function showEmptyDetail(province) {
+  active?.card.setAttribute("aria-pressed", "false");
+  active = null;
+  detail.hidden = !province;
+  if (!province) return;
+  detailName.textContent = province;
+  detailCountry.textContent = "中国";
+  detailCountry.hidden = false;
+  detailRegion.hidden = true;
+  detailDate.hidden = true;
+  detailNote.textContent = provinceCounts.get(province) ? "没有找到符合条件的地点。" : "暂无到访记录。";
+  detail.querySelector(".photo-gallery")?.remove();
 }
 
 function showPlace(entry, reveal = false) {
@@ -148,14 +281,18 @@ function showPlace(entry, reveal = false) {
     appendGallery(detail, place.images, place.name);
     lastReadout = -Infinity;
   }
+  const metadata = [entry.place.province || entry.place.region, entry.place.kind].filter(Boolean).join(" · ");
+  detailRegion.hidden = !metadata;
+  setText(detailRegion, metadata);
+  detailDistance.hidden = mode !== "globe" || !map;
   if (reveal) revealRecord(entry);
 }
 
 function showNearest() {
-  if (!entries.length) return;
-  let closest = active ?? entries[0];
+  if (!matches.length) return;
+  let closest = matches.includes(active) ? active : matches[0];
   let nearestDistance = d3.geoDistance(globeView.center, closest.place.location);
-  for (const entry of entries) {
+  for (const entry of matches) {
     const distance = d3.geoDistance(globeView.center, entry.place.location);
     if (distance < nearestDistance - 1e-10) {
       closest = entry;
@@ -215,7 +352,7 @@ function animate(now) {
     dirty = false;
     lastPaint = now;
     if (mode === "globe" && !pinned && !flight) showNearest();
-    map.draw(mode, globeView, flatView, matches, active);
+    map.draw(mode, globeView, flatView, matches, active, borderVisibility);
     updateReadout(now, forced);
   }
   if (flight || spinning()) schedule();
@@ -234,16 +371,16 @@ function normalizePlace(record) {
     const parsed = new Date(date + "T00:00:00Z");
     if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return null;
   }
+  const countryName = country.trim();
   return {
-    name: name.trim(), country: country.trim(), location: [lng, lat],
+    name: name.trim(), country: countryName, location: [lng, lat],
+    filterCountry: chinaNames.has(normalizeText(countryName)) ? "中国" : countryName,
     visited: date, note: note.trim(), images: record.images,
   };
 }
 
 function makeEntry(place, index) {
   const key = String(index);
-  const label = place.name === place.country ? place.name : place.name + " · " + place.country;
-  picker.add(new Option(label, key));
   const row = document.createElement("li");
   const card = document.createElement("button");
   card.className = "record";
@@ -254,13 +391,43 @@ function makeEntry(place, index) {
   name.textContent = place.name;
   const meta = document.createElement("span");
   meta.className = "record-meta";
-  meta.textContent = [place.country, place.visited].filter(Boolean).join(" · ");
   card.append(name, meta);
   row.append(card);
-  placeList.append(row);
-  const entry = { place, key, label, row, card };
+  const entry = { place, key, row, card, meta };
   card.addEventListener("click", () => locate(entry, true));
   return entry;
+}
+
+function updateProvinceOptions() {
+  const selected = provinceFilter.value;
+  const visited = document.createElement("optgroup");
+  const unvisited = document.createElement("optgroup");
+  const sorted = [...provinceCounts].sort(([a, n], [b, m]) => m - n || a.localeCompare(b, "zh-CN"));
+  for (const [province, count] of sorted) {
+    (count ? visited : unvisited).append(new Option(province + " · " + (count || "未到访"), province));
+  }
+  visited.label = "已到访 · " + visited.children.length;
+  unvisited.label = "未到访 · " + unvisited.children.length;
+  provinceFilter.replaceChildren(new Option("全部省级行政区", ""), ...[visited, unvisited].filter(({ children }) => children.length));
+  provinceFilter.value = provinceCounts.has(selected) ? selected : "";
+}
+
+function syncPlaceMetadata() {
+  provinceCounts = new Map(map?.provinceAreas.map(({ name }) => [name, 0]) ?? []);
+  for (const entry of entries) {
+    const { place, meta } = entry;
+    const extra = annotations.get(annotationKey(place));
+    place.region = extra?.region ?? "";
+    place.kind = extra?.kind ?? "";
+    place.province = map?.provinceFor(place) ?? "";
+    const region = place.province || place.region;
+    entry.label = [...new Set([place.name, region, place.country].filter(Boolean))].join(" · ");
+    meta.textContent = [...new Set([region, place.country, place.visited].filter(Boolean))].join(" · ");
+    entry.searchable = normalizeText([place.name, place.country, place.filterCountry, region, ...(extra?.aliases ?? [])].join(" "));
+    if (place.province) provinceCounts.set(place.province, provinceCounts.get(place.province) + 1);
+  }
+  updateProvinceOptions();
+  map?.setPlaces(entries.map(({ place }) => place));
 }
 
 async function readJson(path) {
@@ -278,15 +445,16 @@ async function loadPlaces() {
     places.sort((a, b) => b.visited.localeCompare(a.visited) || a.name.localeCompare(b.name, "zh-CN"));
     const uniquePlaces = new Set(places.map(({ name, country }) => JSON.stringify([name, country])));
     document.querySelector("#place-count").textContent = uniquePlaces.size;
-    document.querySelector("#country-count").textContent = new Set(places.map(({ country }) => country)).size;
-    document.querySelector("#search-wrap").hidden = !places.length;
-    document.querySelector("#map-picker").hidden = !places.length;
+    countryCounts = new Map();
+    for (const { filterCountry } of places) countryCounts.set(filterCountry, (countryCounts.get(filterCountry) ?? 0) + 1);
+    document.querySelector("#country-count").textContent = countryCounts.size;
+    const options = [...countryCounts].sort(([a, n], [b, m]) => m - n || a.localeCompare(b, "zh-CN"));
+    countryFilter.replaceChildren(new Option("全部 · " + places.length, ""), ...options.map(([country, count]) => new Option(country + " · " + count, country)));
+    recordFilters.hidden = !places.length;
     entries = places.map(makeEntry);
+    recordsLoaded = true;
+    syncPlaceMetadata();
     filterPlaces();
-    if (map) {
-      map.setPlaces(places);
-      showNearest();
-    } else if (entries.length) showPlace(entries[0], true);
   } catch (error) {
     recordsStatus.textContent = "暂时无法读取旅行记录。";
     console.error(error);
@@ -295,12 +463,22 @@ async function loadPlaces() {
 
 async function loadMap() {
   try {
-    const [land, geography] = await Promise.all([
+    const [land, geography, administration] = await Promise.all([
       readJson("./assets/land.json"),
       readJson("./assets/travel-boundaries.json"),
+      readJson("./assets/travel-administration.json").catch((error) => {
+        console.warn("Regional boundaries could not be loaded", error);
+        return null;
+      }),
     ]);
-    map = createTravelMap(stage, canvas, land, geography);
-    map.setPlaces(entries.map(({ place }) => place));
+    map = createTravelMap(stage, canvas, land, geography, administration);
+    annotations = new Map((administration?.annotations ?? []).map((record) => [annotationKey(record), record]));
+    if (recordsLoaded) {
+      syncPlaceMetadata();
+      if (countryFilter.value) focusScope();
+      filterPlaces();
+      if (!pinned) showNearest();
+    }
     new ResizeObserver(redraw).observe(stage);
     toggleControls();
     redraw();
@@ -310,18 +488,50 @@ async function loadMap() {
   }
 }
 
+function focusScope() {
+  const country = countryFilter.value;
+  const area = country === "中国" && map.provinceByName.get(provinceFilter.value);
+  if (area) {
+    const [west, south, east, north] = area.bounds;
+    const span = Math.max((east - west) * Math.cos(area.center[1] * Math.PI / 180), north - south, 0.01);
+    globeView.center = [...area.center];
+    globeView.zoom = clamp(74 / span, 3, globeMaxZoom);
+    flatView.zoom = clamp(170 / span, 5, flatMaxZoom);
+  } else {
+    if (country === "中国") globeView.center = [...chinaCenter];
+    else if (country === "美国") globeView.center = [...usCenter];
+    else if (country) {
+      const points = entries.filter(({ place }) => place.filterCountry === country).map(({ place }) => place.location);
+      const center = d3.geoCentroid({ type: "MultiPoint", coordinates: points });
+      globeView.center = center.every(Number.isFinite) ? center : [...points[0]];
+    } else globeView.center = [...initialCenter];
+    globeView.zoom = country ? 2.23 : 1;
+    flatView.zoom = country === "中国" ? 3.65 : country ? 3.25 : 1;
+  }
+  flatView.offset = country ? map.flatOffsetFor(globeView.center) : [0, 0];
+}
+
+function changeScope(country, province = "") {
+  countryFilter.value = country;
+  provinceFilter.value = province;
+  running = !country && !reducedMotion.matches;
+  pinned = false;
+  flight = null;
+  lastTime = null;
+  followActive = !search.value.trim();
+  if (map) focusScope();
+  filterPlaces();
+  if (map) showNearest();
+}
+
 function focusFlat(location) {
   flatView.zoom = Math.max(flatView.zoom, 2);
   flatView.offset = map.flatOffsetFor(location);
 }
 
 function locate(entry, fromRecords = false) {
-  if (!entry) return;
+  if (!entry || !matches.includes(entry)) return;
   const { place } = entry;
-  if (!matches.includes(entry)) {
-    search.value = "";
-    filterPlaces();
-  }
   pinned = true;
   running = false;
   flight = null;
@@ -369,7 +579,7 @@ function switchView(next) {
 function zoomBy(factor) {
   const round = mode === "globe";
   const view = round ? globeView : flatView;
-  view.zoom = clamp(view.zoom * factor, 1, round ? 2 : 7);
+  view.zoom = clamp(view.zoom * factor, 1, round ? globeMaxZoom : flatMaxZoom);
   toggleControls();
   redraw();
 }
@@ -405,6 +615,14 @@ function browsePage(direction) {
 }
 
 for (const button of viewButtons) button.addEventListener("click", () => switchView(button.dataset.view));
+for (const button of borderButtons) {
+  button.addEventListener("click", () => {
+    const { borderLayer } = button.dataset;
+    borderVisibility[borderLayer] = !borderVisibility[borderLayer];
+    toggleControls();
+    redraw();
+  });
+}
 for (const button of rotation.querySelectorAll("[data-turn]")) {
   button.addEventListener("click", () => turnGlobe(Number(button.dataset.turn), 0));
 }
@@ -424,6 +642,12 @@ picker.addEventListener("change", () => locate(entries[Number(picker.value)]));
 picker.addEventListener("focus", () => { lastTime = null; });
 picker.addEventListener("blur", redraw);
 detail.addEventListener("focusout", redraw);
+countryFilter.addEventListener("change", () => changeScope(countryFilter.value));
+provinceFilter.addEventListener("change", () => changeScope("中国", provinceFilter.value));
+chinaShortcut.addEventListener("click", () => {
+  search.value = "";
+  changeScope("中国");
+});
 search.addEventListener("input", () => {
   followActive = !search.value.trim();
   filterPlaces();

@@ -7,11 +7,11 @@
     <meta name="description" content="Frank 的个人主页，记录旅途中到访过的城市和地方。">
     <title>我的旅行地图 · Frank</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="./assets/styles.css?v=travel-regions">
+    <link rel="stylesheet" href="./assets/styles.css?v=travel-pagination">
     <script src="./assets/photo-gallery.js" defer></script>
     <script src="./assets/vendor/d3-geo.min.js" defer></script>
     <script src="./assets/travel-map.js?v=travel-regions" defer></script>
-    <script src="./assets/travel.js?v=travel-regions" defer></script>
+    <script src="./assets/travel.js?v=travel-pagination" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#content">跳到主要内容</a>
@@ -123,13 +123,15 @@
             </label>
           </div>
         </div>
-        <p class="records-status travel-records-status" id="records-status" role="status">正在读取旅行记录…</p>
+        <div class="records-readout">
+          <p class="records-status travel-records-status" id="records-status" role="status">正在读取旅行记录…</p>
+          <nav class="records-pages" id="records-pages" aria-label="旅行记录分页" hidden>
+            <span id="records-range" aria-live="polite"></span>
+            <button id="previous-page" type="button" aria-controls="place-list">上一页</button>
+            <button id="next-page" type="button" aria-controls="place-list">下一页</button>
+          </nav>
+        </div>
         <ul class="record-grid" id="place-list"></ul>
-        <nav class="records-pages" id="records-pages" aria-label="旅行记录分页" hidden>
-          <span id="records-range"></span>
-          <button id="previous-page" type="button">上一页</button>
-          <button id="next-page" type="button">下一页</button>
-        </nav>
         <noscript><p>启用 JavaScript 后即可查看地图和旅行记录。</p></noscript>
       </section>
     </main>

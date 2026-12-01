@@ -44,7 +44,7 @@ const flatMaxZoom = 12;
 const chinaNames = new Set(["中国", "中國", "中华人民共和国", "中華人民共和國", "中国大陆", "中國大陸", "china", "chn", "cn"]);
 const earthRadiusKm = 6371.0088;
 const spinDegreesPerSecond = 2;
-const pageSize = 6;
+const pageSize = 24;
 const kilometers = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 });
 const globeView = { center: [...initialCenter], zoom: 1 };
 const flatView = { zoom: 1, offset: [0, 0] };
@@ -64,7 +64,6 @@ let lastReadout = -Infinity;
 let entries = [];
 let matches = [];
 let recordPages = [];
-let matchingProvinceCounts = new Map();
 let countryCounts = new Map();
 let provinceCounts = new Map();
 let annotations = new Map();
@@ -129,24 +128,39 @@ function toggleControls() {
   setText(detailContext, context);
 }
 
-function showPage() {
+function showPage(keepPosition = false) {
   const total = matches.length;
   page = clamp(page, 0, Math.max(0, recordPages.length - 1));
   const visible = recordPages[page] ?? [];
   const start = visible.length ? matches.indexOf(visible[0]) : 0;
   const end = start + visible.length;
+  const viewport = document.scrollingElement;
+  if (keepPosition && viewport) {
+    // Prevent a shorter page from clamping the visitor's scroll position.
+    const spareHeight = Math.max(0, viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop);
+    const minimumHeight = Math.max(0, Math.ceil(placeList.getBoundingClientRect().height - spareHeight));
+    placeList.style.minBlockSize = minimumHeight + "px";
+  } else placeList.style.minBlockSize = "";
   const rows = document.createDocumentFragment();
+  const byProvince = countryFilter.value === "中国";
+  const provinceCountsOnPage = new Map();
+  if (byProvince) {
+    for (const entry of visible) {
+      const province = recordProvince(entry);
+      provinceCountsOnPage.set(province, (provinceCountsOnPage.get(province) ?? 0) + 1);
+    }
+  }
   let region = "";
   for (const entry of visible) {
     const nextRegion = recordProvince(entry);
-    if (countryFilter.value === "中国" && region !== nextRegion) {
+    if (byProvince && region !== nextRegion) {
       region = nextRegion;
       const heading = document.createElement("li");
       const title = document.createElement("h3");
       const count = document.createElement("small");
       heading.className = "record-province";
       title.textContent = region;
-      count.textContent = matchingProvinceCounts.get(region) + " 条";
+      count.textContent = provinceCountsOnPage.get(region) + " 条";
       heading.append(title, count);
       rows.append(heading);
     }
@@ -159,29 +173,12 @@ function showPage() {
   nextPage.disabled = end >= total;
 }
 
-function groupRecordPages(byProvince) {
-  if (!byProvince) {
-    const result = [];
-    for (let start = 0; start < matches.length; start += pageSize) result.push(matches.slice(start, start + pageSize));
-    return result;
-  }
-  const groups = new Map();
-  for (const entry of matches) {
-    const province = recordProvince(entry);
-    if (!groups.has(province)) groups.set(province, []);
-    groups.get(province).push(entry);
-  }
-  const result = [];
-  let current = [];
-  for (const group of groups.values()) {
-    if (current.length && current.length + group.length > pageSize) {
-      result.push(current);
-      current = [];
-    }
-    current.push(...group);
-  }
-  if (current.length) result.push(current);
-  return result;
+function paginateRecords() {
+  const total = matches.length;
+  const pageCount = Math.ceil(total / pageSize);
+  return Array.from({ length: pageCount }, (_, index) => matches.slice(
+    Math.floor(index * total / pageCount), Math.floor((index + 1) * total / pageCount),
+  ));
 }
 
 function filterPlaces() {
@@ -194,16 +191,11 @@ function filterPlaces() {
     return (!country || place.filterCountry === country) && (!province || recordProvince(entry) === province)
       && entry.searchable.includes(query);
   });
-  matchingProvinceCounts = new Map();
   if (country === "中国") {
     matches.sort((a, b) => (provinceCounts.get(recordProvince(b)) ?? 0) - (provinceCounts.get(recordProvince(a)) ?? 0)
       || recordProvince(a).localeCompare(recordProvince(b), "zh-CN"));
-    for (const entry of matches) {
-      const region = recordProvince(entry);
-      matchingProvinceCounts.set(region, (matchingProvinceCounts.get(region) ?? 0) + 1);
-    }
   }
-  recordPages = groupRecordPages(country === "中国" && !province);
+  recordPages = paginateRecords();
   page = 0;
   showPage();
   picker.replaceChildren(...matches.map(({ label, key }) => new Option(label, key)));
@@ -240,7 +232,7 @@ function revealRecord(entry) {
   const position = recordPages.findIndex((items) => items.includes(entry));
   if (position < 0 || page === position) return;
   page = position;
-  showPage();
+  showPage(true);
 }
 
 function showEmptyDetail(province) {
@@ -611,7 +603,7 @@ function turnGlobe(lon, lat) {
 function browsePage(direction) {
   followActive = false;
   page += direction;
-  showPage();
+  showPage(true);
 }
 
 for (const button of viewButtons) button.addEventListener("click", () => switchView(button.dataset.view));
